@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Creator Studio — On Demand
 
-## Getting Started
+A one-page Next.js (App Router, TypeScript) dashboard that, on Run:
 
-First, run the development server:
+- Calls Perplexity to generate 10 ideas
+- Expands each idea into a 45–60s faceless script (Perplexity)
+- Generates YouTube Shorts metadata per script (OpenAI GPT-4o-mini)
+- Calls Veo 3 (Gemini) to create 9:16 vertical videos (first 3 by default)
+- Streams live status via polling and provides .mp4 download links
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Tech
+- Next.js 14+ (App Router) + TypeScript
+- Tailwind CSS v4 (utility classes in `app/globals.css`)
+- Minimal shadcn-like UI primitives (Button, Card, Badge, Progress, Toast)
+- Server Actions-style route handlers in `/app/api/*`
+- In-memory job store + `outputs/` folder for videos
+- Client polls `/api/status?id=` every 1.5s
+
+## Environment
+Create `.env.local` with:
+
+```
+PERPLEXITY_API_KEY=ppx-...
+OPENAI_API_KEY=...
+GEMINI_API_KEY=...
+# Optional: override base URLs
+# PERPLEXITY_BASE_URL=https://api.perplexity.ai
+# OPENAI_BASE_URL=https://api.openai.com/v1
+# GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Keys are server-only, used inside `/lib/clients/*`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run
+```
+npm install
+npm run dev
+```
+Open http://localhost:3000 and click Run.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Endpoints
+- POST `/api/run` → creates a job and starts the pipeline
+- GET `/api/status?id=...` → job status JSON
+- GET `/api/download?jobId=...&file=...` → serves `outputs/*.mp4`
+- GET `/api/health` → `{ ok: true }`
 
-## Learn More
+## Outputs
+Generated videos are saved to `outputs/`. When Gemini is not available, a tiny placeholder mp4 is written so the flow remains demonstrable.
 
-To learn more about Next.js, take a look at the following resources:
+## Config
+Adjust defaults in `/app/api/run/route.ts`:
+- `maxVideos` (default 3, cap 5)
+- `veoModel` (`veo-3.0-fast-generate-001`)
+- `resolution` (`720p` or `1080p`)
+- `aspectRatio` (`9:16`)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notes
+- Light in-memory rate limiting on `/api/run`
+- Graceful error capture per stage; pipeline halts on error
+- No persistence; restart clears jobs
